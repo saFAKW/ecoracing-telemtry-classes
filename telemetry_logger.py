@@ -135,6 +135,16 @@ def read_serial_lines(port: str, baud: int):
     import serial  # pyserial
 
     with serial.Serial(port, baud, timeout=1) as ser:
+        # Send a one-time clock sync so device_ts_ms (the ESP32's millis(), i.e. time
+        # since boot) can later be lined up with real wall-clock time. This only
+        # happens once at connection, not on every reading.
+        # NOTE: the exact wire format (SYNC:<unix_time> vs. bare number, terminator,
+        # etc.) still needs to be agreed with the firmware side, and the ESP32 sketch
+        # doesn't read incoming serial data yet - so this is sent but currently ignored
+        # until that firmware support exists.
+        sync_message = f"SYNC:{int(time.time())}\n"
+        ser.write(sync_message.encode("ascii"))
+
         while True:
             raw = ser.readline()
             if not raw:
