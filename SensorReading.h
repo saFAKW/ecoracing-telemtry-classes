@@ -85,6 +85,17 @@ public:
     // returns how many characters it wrote, or 0 if the buffer was too small
     size_t toLine(char* buf, size_t len, bool withChecksum = true) const;
 
+    // builds one CSV row for the SD card, same column order as csvHeader(), e.g.
+    //   A,3,184320,24.5,512,12.5,0,OK,0,183000
+    // board  = which ESP32 wrote it ("A", "B"...), session = which boot of that ESP32
+    // syncMs = the millis() when the shared sync wire was pulsed (0 = not seen yet, column left empty)
+    // returns how many characters it wrote, or 0 if the buffer was too small
+    size_t toCsv(char* buf, size_t len, const char* board, uint16_t session,
+                 uint32_t syncMs = 0) const;
+
+    // the first line of every CSV file (column names, units are in viewer/variables.json)
+    static const char* csvHeader();
+
     // turns the flags into words like "OVERHEAT+ESTOP"
     size_t statusString(char* buf, size_t len) const;
 

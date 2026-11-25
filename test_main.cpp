@@ -44,6 +44,17 @@ int main() {
     assert(c);
     unsigned got; sscanf(c + 5, "%x", &got);
     assert(got == telemetryChecksum(line, (size_t)(c - line)));
+    // CSV row: same number of columns as the header, empty sync cell until the sync wire is seen
+    auto countCommas = [](const char* s) { int k = 0; for (; *s; ++s) if (*s == ',') ++k; return k; };
+    char csv[128];
+    assert(r.toCsv(csv, sizeof(csv), "A", 3) > 0);
+    assert(countCommas(csv) == countCommas(SensorReading::csvHeader()));
+    assert(csv[strlen(csv) - 1] == ',');   // last cell (syncMs) is empty
+    printf("csv header : %s\ncsv row    : %s\n", SensorReading::csvHeader(), csv);
+    assert(r.toCsv(csv, sizeof(csv), "B", 3, 5000) > 0);
+    assert(strstr(csv, ",5000") != nullptr);
+    assert(r.toCsv(csv, 10, "A", 3) == 0);   // too small a buffer gives 0, not an overflow
+
     printf("All tests passed\n");
     return 0;
 }

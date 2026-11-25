@@ -90,6 +90,28 @@ size_t SensorReading::toLine(char* buf, size_t len, bool withChecksum) const {
     return (size_t)n;
 }
 
+const char* SensorReading::csvHeader() {
+    return "board,session,ms,tempC,potRaw,throttlePct,btn,status,err,syncMs";
+}
+
+size_t SensorReading::toCsv(char* buf, size_t len, const char* board, uint16_t session,
+                            uint32_t syncMs) const {
+    char status[32];
+    statusString(status, sizeof(status));
+
+    // syncMs is left empty until the sync wire has been pulsed (an empty CSV cell reads as "no value")
+    char sync[16] = "";
+    if (syncMs != 0) snprintf(sync, sizeof(sync), "%lu", (unsigned long)syncMs);
+
+    // throttlePct is the "effective" one, so it reads 0 while the e-stop is latched
+    int n = snprintf(buf, len, "%s,%u,%lu,%.1f,%d,%.1f,%d,%s,%u,%s",
+                     board, (unsigned)session, (unsigned long)timestampMs_,
+                     temp_.toCelsius(), throttle_.raw(), effectiveThrottlePercent(),
+                     button_ ? 1 : 0, status, (unsigned)error_, sync);
+    if (n < 0 || (size_t)n >= len) { if (len) buf[0] = '\0'; return 0; }
+    return (size_t)n;
+}
+
 // ---- StatusMonitor ----
 void StatusMonitor::apply(SensorReading& r) {
     uint8_t flags = STATUS_OK;

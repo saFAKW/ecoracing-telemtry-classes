@@ -1,0 +1,22 @@
+{
+  "_help": "One entry per CSV column. Columns not listed here are still shown (numbers as numbers, text as categories). To add a new telemetry variable, add its CSV column name here. 'family' picks which units the viewer offers, 'unit' is the unit the ESP32 logs in. kind is number | boolean | category.",
+  "ignore": ["board", "session", "ms", "syncMs"],
+  "variables": {
+    "tempC": {"label": "Temperature", "kind": "number", "family": "temperature", "unit": "C"},
+    "potRaw": {"label": "Throttle pot (raw ADC)", "kind": "number", "unit": "counts"},
+    "throttlePct": {"label": "Throttle", "kind": "number", "family": "percent", "unit": "%"},
+    "btn": {"label": "E-stop button", "kind": "boolean", "categories": {"0": "released", "1": "pressed"}},
+    "status": {"label": "Status", "kind": "category"},
+    "err": {
+      "label": "Error code",
+      "kind": "category",
+      "categories": {
+        "0": "NONE",
+        "1": "TEMP_OUT_OF_RANGE",
+        "2": "THROTTLE_OUT_OF_RANGE",
+        "3": "OVERHEAT",
+        "4": "EMERGENCY_STOP"
+      }
+    }
+  }
+}
