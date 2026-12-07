@@ -91,11 +91,11 @@ size_t SensorReading::toLine(char* buf, size_t len, bool withChecksum) const {
 }
 
 const char* SensorReading::csvHeader() {
-    return "board,session,ms,tempC,potRaw,throttlePct,btn,status,err,syncMs";
+    return "board,session,ms,tempC,potRaw,throttlePct,btn,status,err,syncMs,lat,lon,utc";
 }
 
 size_t SensorReading::toCsv(char* buf, size_t len, const char* board, uint16_t session,
-                            uint32_t syncMs) const {
+                            uint32_t syncMs, const GpsFix* gps) const {
     char status[32];
     statusString(status, sizeof(status));
 
@@ -103,11 +103,25 @@ size_t SensorReading::toCsv(char* buf, size_t len, const char* board, uint16_t s
     char sync[16] = "";
     if (syncMs != 0) snprintf(sync, sizeof(sync), "%lu", (unsigned long)syncMs);
 
+    // same idea for the GPS columns: empty when there is no GPS, no fix yet, or the fix was lost
+    // 6 decimal places of a degree is about 0.1 m, far more than a consumer GPS can actually resolve
+    char lat[16] = "", lon[16] = "", utc[32] = "";
+    if (gps && gps->locationValid) {
+        snprintf(lat, sizeof(lat), "%.6f", gps->latitude);
+        snprintf(lon, sizeof(lon), "%.6f", gps->longitude);
+    }
+    if (gps && gps->timeValid) {
+        // ISO 8601 with a trailing Z = UTC, e.g. 2026-12-07T18:48:04Z (sorts correctly as plain text too)
+        snprintf(utc, sizeof(utc), "%04u-%02u-%02uT%02u:%02u:%02uZ",
+                 (unsigned)gps->year, (unsigned)gps->month, (unsigned)gps->day,
+                 (unsigned)gps->hour, (unsigned)gps->minute, (unsigned)gps->second);
+    }
+
     // throttlePct is the "effective" one, so it reads 0 while the e-stop is latched
-    int n = snprintf(buf, len, "%s,%u,%lu,%.1f,%d,%.1f,%d,%s,%u,%s",
+    int n = snprintf(buf, len, "%s,%u,%lu,%.1f,%d,%.1f,%d,%s,%u,%s,%s,%s,%s",
                      board, (unsigned)session, (unsigned long)timestampMs_,
                      temp_.toCelsius(), throttle_.raw(), effectiveThrottlePercent(),
-                     button_ ? 1 : 0, status, (unsigned)error_, sync);
+                     button_ ? 1 : 0, status, (unsigned)error_, sync, lat, lon, utc);
     if (n < 0 || (size_t)n >= len) { if (len) buf[0] = '\0'; return 0; }
     return (size_t)n;
 }

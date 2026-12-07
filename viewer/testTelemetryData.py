@@ -62,6 +62,31 @@ def testVariableSpecsAndGuessing():
     os.remove(path)
 
 
+def testGpsColumns():
+    pathA = makeSampleData.writeLog("A", bootOffsetMs=15000, syncAtMs=8000, tempPhase=0)                 # has a GPS
+    pathB = makeSampleData.writeLog("B", bootOffsetMs=42000, syncAtMs=3500, tempPhase=10, hasGps=False)  # no GPS
+    logA, logB = td.loadLog(pathA), td.loadLog(pathB)
+    for log in (logA, logB):
+        assert list(log.df.columns[-3:]) == ["lat", "lon", "utc"]
+    # before the fake fix the cells are empty, after it lat/lon are real numbers and utc is a timestamp
+    assert logA.df["lat"].iloc[:50].isna().all() and logA.df["utc"].iloc[:50].isna().all()
+    assert logA.df["lat"].iloc[-1] > 25.7 and logA.df["lon"].iloc[-1] < -80.1
+    assert logA.df["utc"].iloc[-1].endswith("Z") and logA.df["utc"].iloc[-1].startswith("2026-12-07T")
+    assert logB.df["lat"].isna().all() and logB.df["utc"].isna().all()
+    specs = {s.name: s for s in td.buildVariableSpecs([logA, logB], td.loadConfig())}
+    assert "utc" not in specs                                    # text timestamp, not something you plot
+    assert specs["lat"].kind == "number" and specs["lat"].unit == "deg"
+    assert specs["lon"].family == "angle"
+    assert td.numericValues(logA, specs["lat"]).dropna().iloc[0] > 25.7
+    assert abs(td.numericValues(logA, specs["lat"], "rad").dropna().iloc[0] * 180 / 3.141592653589793
+               - td.numericValues(logA, specs["lat"]).dropna().iloc[0]) < 1e-9    # degrees <-> radians works
+    # older 10-column logs (from before the GPS columns existed) still load
+    path = writeTemp("board,session,ms,tempC,syncMs\nA,1,100,20.0,\nA,1,300,21.0,\n")
+    assert len(td.loadLog(path).df) == 2
+    for p in (pathA, pathB, path):
+        os.remove(p)
+
+
 def testTruncatedLastLineIsSurvived():
     # simulates the power being cut halfway through writing a row
     path = writeTemp("board,session,ms,tempC,syncMs\nA,1,100,20.0,\nA,1,300,21.0,\nA,1,5")

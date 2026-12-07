@@ -58,6 +58,19 @@ enum ErrorCode : uint8_t {
     ERR_EMERGENCY_STOP        = 4
 };
 
+// ---------- GPS fix (position + real time of day) ----------
+// Plain numbers only, so this file still has no Arduino/GPS library dependency. The sketch fills it in
+// from the GPS module. Position and time have separate "valid" flags: until the receiver has a fix
+// (or if it loses it) the matching CSV cells are written empty instead of made-up numbers.
+struct GpsFix {
+    bool     locationValid = false;
+    double   latitude  = 0.0;     // degrees, + = north
+    double   longitude = 0.0;     // degrees, + = east
+    bool     timeValid = false;
+    uint16_t year = 0;            // UTC (GPS time, not local time)
+    uint8_t  month = 0, day = 0, hour = 0, minute = 0, second = 0;
+};
+
 // ---------- One snapshot of all the sensors at one moment ----------
 class SensorReading {
 public:
@@ -86,12 +99,14 @@ public:
     size_t toLine(char* buf, size_t len, bool withChecksum = true) const;
 
     // builds one CSV row for the SD card, same column order as csvHeader(), e.g.
-    //   A,3,184320,24.5,512,12.5,0,OK,0,183000
+    //   A,3,184320,24.5,512,12.5,0,OK,0,183000,25.761680,-80.191790,2026-12-07T18:48:04Z
     // board  = which ESP32 wrote it ("A", "B"...), session = which boot of that ESP32
     // syncMs = the millis() when the shared sync wire was pulsed (0 = not seen yet, column left empty)
+    // gps    = latest GPS fix, or nullptr if there is no GPS. lat, lon and utc are left empty
+    //          for whatever the fix doesn't have (no GPS, no satellites yet, fix lost)
     // returns how many characters it wrote, or 0 if the buffer was too small
     size_t toCsv(char* buf, size_t len, const char* board, uint16_t session,
-                 uint32_t syncMs = 0) const;
+                 uint32_t syncMs = 0, const GpsFix* gps = nullptr) const;
 
     // the first line of every CSV file (column names, units are in viewer/variables.json)
     static const char* csvHeader();

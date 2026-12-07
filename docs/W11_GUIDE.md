@@ -60,7 +60,36 @@ What the repo does about it:
 - **File names**: `A0001.CSV`, `A0002.CSV`... Letter = which ESP32, number = which power-on, picked by looking for the first unused name on the card. No clock needed, and a reset can't overwrite anything.
 - **Columns**: every row carries `board`, `session` and `ms` (milliseconds since that boot).
 - **Sync wire**: connect GPIO 33 on *both* ESP32s to the same push button (other side to GND). Press it once after both are logging. Each board records its own `millis()` at that instant in the `syncMs` column. The viewer then sets t = 0 to that moment on both boards, which removes the offset between them. Press it again after any reset, because a reset starts a new file with a new counter.
-- **Real time of day** (only if you need it): write down the wall-clock time when you press sync. If that turns out to be a pain, a DS3231 RTC module (a few dollars, I2C on GPIO 21/22) gives absolute timestamps; it would add a `unix` column. I did not add it because nothing in the tasks needs it yet. Decide with the team.
+- **Real time of day**: a GPS module gives the real UTC time, so a log is no longer tied to its own power-on. See section 3b. Without GPS, write down the wall-clock time when you press sync. A DS3231 RTC module (a few dollars, I2C on GPIO 21/22) is the other option if you only want time and not position.
+
+## 3b. GPS: latitude, longitude and real time (optional hardware)
+
+The GT-U7 module (NEO-6M style, 5 pins: VCC, GND, RXD, TXD, PPS) plus its ceramic antenna adds three columns to the end of every CSV row: `lat`, `lon` (decimal degrees, + = north / east) and `utc` (e.g. `2026-12-07T18:48:04Z`).
+
+Wiring, in addition to the SD card:
+
+| GPS module | ESP32 |
+|---|---|
+| VCC | 5V (or 3V3) |
+| GND | GND |
+| TXD | GPIO 16 (RX2) |
+| RXD | GPIO 17 (TX2) |
+
+TX and RX cross over: the module's TXD goes to the ESP32's RX. PPS (one pulse per second) isn't used yet; it is there if two boards ever need to be synced more precisely than one second.
+
+One-time setup: in the Arduino IDE, *Sketch > Include Library > Manage Libraries*, install **TinyGPSPlus**. `telemetry_sd_logger.ino` needs it to compile even if no GPS is connected.
+
+What to expect:
+
+- **It needs a view of the sky.** Indoors you usually get no fix. Put the antenna facing up next to a window or outside. The first fix takes a few minutes (sometimes 10+); the LED on the module starts blinking when it has one.
+- **Empty cells are normal.** Until there is a fix, and any time the fix is older than 3 seconds, `lat`, `lon` and `utc` are left empty. With no GPS connected they stay empty all run. Nothing else in the log is affected.
+- **Time resolution is one second.** The GPS reports whole seconds, so several rows in a row share the same `utc`, and the receiver adds a small delay on top of that. Good enough to line logs up with a video or with the other board to roughly a second. For finer alignment keep using the sync button.
+- **Year sanity check.** A receiver without a fix can report a made-up date, so any date before 2024 is treated as "no time yet".
+- Older CSV files without the three new columns still open in the viewer.
+
+To check the wiring before logging, upload `gps_test/gps_test.ino` (put it in a folder with the same name; prints `chars` counting up if the wires are right, then `lat`/`lon`/UTC once there is a fix). If `chars` stays 0, swap the TXD and RXD wires.
+
+Not tested on real hardware yet: only the CSV text format and the viewer are tested.
 
 ## 4. Other ways to visualize CSV files on a PC
 
